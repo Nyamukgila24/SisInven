@@ -14,7 +14,6 @@ $peralatanId    = $_GET['peralatan'] ?? '';
 $merekId        = $_GET['merek'] ?? '';
 $lokasiId       = $_GET['lokasi'] ?? '';
 
-// Ambil data (tanpa pagination)
 $data = ambilDataLaporan($pdo, $kondisi, $statusAset, $tipeBarang, $tahunPerolehan,
                          $peralatanId, $merekId, $lokasiId);
 

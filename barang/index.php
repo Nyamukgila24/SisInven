@@ -154,7 +154,6 @@ require_once __DIR__ . '/../includes/header.php';
   <input type="hidden" name="id" id="hId">
 </form>
 
-<!-- ================= MODAL UBAH KLASIFIKASI ================= -->
 <div class="modal fade" id="modalKlasifikasi" tabindex="-1">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
@@ -165,7 +164,6 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
         <div class="modal-body">
           
-          <!-- Info Peringatan -->
           <div class="alert alert-danger py-2 mb-3">
               <small>
                   <i class="bi bi-exclamation-triangle-fill"></i> 
@@ -173,7 +171,6 @@ require_once __DIR__ . '/../includes/header.php';
               </small>
           </div>
 
-          <!-- Data Lama (Disembunyikan) -->
           <input type="hidden" name="kategori_lama" id="k_lama">
           <input type="hidden" name="sub_lama" id="s_lama">
           <input type="hidden" name="peralatan_lama" id="p_lama">
@@ -211,7 +208,7 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
-          <button type="submit" class="btn btn-warning" onclick="return confirm('Yakin ingin mengubah klasifikasi massal ini? Kode barang akan dihitung ulang.')">Proses Ubah Massal</button>
+          <button type="button" class="btn btn-warning" onclick="konfirmasiKlasifikasi(event, this.form)">Proses Ubah Massal</button>
         </div>
       </form>
     </div>
@@ -221,10 +218,18 @@ require_once __DIR__ . '/../includes/header.php';
 <script>
   
 function hapus(id) {
-  if (confirm('Hapus barang ini?')) {
-    document.getElementById('hId').value = id;
-    document.getElementById('formHapus').submit();
-  }
+    showKonfirmasi(
+        'Hapus Barang', 
+        'Apakah Anda yakin ingin menghapus barang ini?', 
+        'Ya, Hapus',
+        function() {
+            document.getElementById('hId').value = id;
+            let formHapus = document.getElementById('formHapus');
+            formHapus.action = 'hapus.php' + window.location.search; 
+            
+            formHapus.submit();
+        }
+    );
 }
 
 function bukaDetail(row) {
@@ -262,31 +267,21 @@ function bukaDetail(row) {
 }
 
 function bukaKlasifikasi(row) {
-  // Isi data lama ke form (disembunyikan)
   document.getElementById('k_lama').value = row.kategori_id;
   document.getElementById('s_lama').value = row.subkategori_id;
   document.getElementById('p_lama').value = row.nama_peralatan_id;
-
-  // Isi otomatis dropdown dengan data saat ini (sebagai default)
   document.getElementById('selKategoriBaru').value = row.kategori_id;
   
-  // Trigger filter subkategori
   filterSubkategori(); 
   document.getElementById('selSubBaru').value = row.subkategori_id;
-  
-  // Isi nama peralatan
   document.querySelector('input[name="peralatan_baru"]').value = row.nama_peralatan;
-
-  // Buka modal
   new bootstrap.Modal(document.getElementById('modalKlasifikasi')).show();
 }
 
-// Fungsi untuk memfilter subkategori berdasarkan kategori yang dipilih
 function filterSubkategori() {
   const katId = document.getElementById('selKategoriBaru').value;
   const subSelect = document.getElementById('selSubBaru');
   
-  // Sembunyikan opsi subkategori yang kategorinya beda
   Array.from(subSelect.options).forEach(opt => {
     if (opt.value === "") return;
     if (opt.dataset.kategori === katId) {
@@ -297,11 +292,22 @@ function filterSubkategori() {
   });
 }
 
-// Event listener saat kategori baru diganti
 document.getElementById('selKategoriBaru').addEventListener('change', function() {
   document.getElementById('selSubBaru').value = ""; // Reset sub
   filterSubkategori();
 });
+
+function konfirmasiKlasifikasi(e, form) {
+    e.preventDefault();
+    showKonfirmasi(
+        'Ubah Klasifikasi Massal',
+        'Yakin ingin mengubah klasifikasi massal ini? Kode barang akan dihitung ulang secara otomatis.',
+        'Ya, Proses',
+        function() {
+            form.submit();
+        }
+    );
+}
 
 </script>
 
@@ -315,7 +321,6 @@ document.getElementById('selKategoriBaru').addEventListener('change', function()
       <div class="modal-body">
         <div class="row g-3">
 
-          <!-- ===== KIRI: Foto (50%) ===== -->
           <div class="col-md-6">
             <div id="dFotoWrap" class="text-center">
               <img id="dFoto" src="" alt="Foto Barang"
@@ -328,7 +333,6 @@ document.getElementById('selKategoriBaru').addEventListener('change', function()
             </div>
           </div>
 
-          <!-- ===== KANAN: Info Detail (50%) ===== -->
           <div class="col-md-6">
             <table class="table table-sm mb-0">
               <tbody>

@@ -31,7 +31,7 @@ try {
     $pdo->beginTransaction();
 
     if ($id) {
-        // ================ MODE EDIT ================
+        // Ini MODE EDIT
         $kondisiId       = $_POST['kondisi_id'] ?? '';
         $tipeBarang      = trim($_POST['tipe_barang'] ?? '');
         $tahunPerolehan  = (int) ($_POST['tahun_perolehan'] ?? 0);
@@ -70,7 +70,7 @@ try {
         }
         $pesan = 'Data barang berhasil diperbarui.';
     } else {
-        // ================ MODE TAMBAH BARU ================
+        // Ini MODE TAMBAH BARU
         $namaPeralatanInput = trim($_POST['nama_peralatan'] ?? '');
         if ($namaPeralatanInput === '') {
             throw new Exception('Nama Peralatan wajib diisi.');
@@ -79,7 +79,6 @@ try {
 
         $jumlahBarang = max(1, min(100, (int) ($_POST['jumlah_barang'] ?? 1)));
 
-        // Ambil data per baris (kalau mode per-unit) atau seragam
         if (!empty($_POST['kondisi_unit']) && is_array($_POST['kondisi_unit'])) {
             $daftarKondisiBaris     = $_POST['kondisi_unit'];
             $daftarTipeBaris        = $_POST['tipe_unit'] ?? [];

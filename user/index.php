@@ -3,11 +3,7 @@ require_once __DIR__ . '/../includes/functions.php';
 wajibLogin();
 $pdo = getKoneksi();
 
-// -----------------------------------------------------------------
-// Semua aksi (tambah/edit/hapus/reset password) ditangani di sini.
-// Semua pengguna berhak melakukan semua aksi ini (Single Role -
-// Pegawai), sesuai FRD bagian 4.
-// -----------------------------------------------------------------
+// Proses CRUD Pengguna
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $aksi = $_POST['aksi'] ?? '';
 
@@ -52,7 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             $hash = password_hash($passwordBaru, PASSWORD_DEFAULT);
             $pdo->prepare('UPDATE users SET password=? WHERE id=?')->execute([$hash, $id]);
-            setFlash('sukses', 'Password rekan kerja berhasil direset. Sampaikan password baru kepada yang bersangkutan.');
+            setFlash('sukses', 'Password rekan kerja berhasil direset.');
         }
     }
 
@@ -81,155 +77,159 @@ require_once __DIR__ . '/../includes/header.php';
 ?>
 
 <div class="d-flex justify-content-between align-items-center mb-3">
-  <div>
-    <h5 class="mb-0">Manajemen Pengguna</h5>
-    <small class="text-muted">Semua pegawai yang terdaftar memiliki hak akses yang sama untuk mengelola barang & pengguna lain.</small>
-  </div>
-  <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalForm" onclick="bukaTambah()">
-    <i class="bi bi-person-plus"></i> Tambah Pengguna
-  </button>
+    <div>
+        <h5 class="mb-0">Manajemen Pengguna</h5>
+        <small class="text-muted">Semua pegawai yang terdaftar memiliki hak akses yang sama untuk mengelola barang & pengguna lain.</small>
+    </div>
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalForm" onclick="bukaTambah()">
+        <i class="bi bi-person-plus"></i> Tambah Pengguna
+    </button>
 </div>
 
-<style>
-  .table-user { table-layout: fixed; width: 100%; }
-  .table-user th, .table-user td {
-    font-size: 12px;
-    padding: 6px 4px;
-    word-break: normal;
-    overflow-wrap: break-word;
-    white-space: normal;
-    vertical-align: middle;
-  }
-  .table-user th:nth-child(1) { width: 24%; }   /* Nama */
-  .table-user th:nth-child(2) { width: 18%; }   /* Username */
-  .table-user th:nth-child(3) { width: 33%; }   /* Email */
-  .table-user th:nth-child(4) { width: 25%; }   /* Aksi */
-  .table-user td:nth-child(4) .btn {
-    padding: 3px 6px;
-    font-size: 12px;
-  }
-</style>
-
 <div class="card p-3">
-  <div class="table-responsive">
-    <table class="table table-user table-hover align-middle mb-0">
-    <thead><tr><th>Nama Lengkap</th><th>Username</th><th>Email</th><th>Aksi</th></tr></thead>
-    <tbody>
-    <?php foreach ($daftar as $row): ?>
-      <tr>
-        <td><?= amankan($row['nama_lengkap']) ?> <?= (int)$row['id'] === (int)$_SESSION['user_id'] ? '<span class="badge bg-info text-dark">Anda</span>' : '' ?></td>
-        <td><?= amankan($row['username']) ?></td>
-        <td><?= amankan($row['email']) ?></td>
-        <td>
-          <div class="d-flex gap-1">
-            <button class="btn btn-sm btn-outline-primary" onclick='bukaEdit(<?= json_encode($row) ?>)' title="Ubah Data"><i class="bi bi-pencil"></i></button>
-            <button class="btn btn-sm btn-outline-warning" onclick='bukaReset(<?= json_encode($row) ?>)' title="Reset Password"><i class="bi bi-key"></i></button>
-            <button class="btn btn-sm btn-outline-danger" onclick="hapus(<?= (int)$row['id'] ?>)" title="Hapus"><i class="bi bi-trash"></i></button>
-          </div>
-        </td>
-      </tr>
-    <?php endforeach; ?>
-    </tbody>
-    </table>
-  </div>
+    <div class="table-responsive">
+        <table class="table table-user table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Nama Lengkap</th>
+                    <th>Username</th>
+                    <th>Email</th>
+                    <th>Aksi</th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php foreach ($daftar as $row): ?>
+                    <tr>
+                        <td>
+                            <?= amankan($row['nama_lengkap']) ?> 
+                            <?= (int)$row['id'] === (int)$_SESSION['user_id'] ? '<span class="badge bg-info text-dark">Anda</span>' : '' ?>
+                        </td>
+                        <td><?= amankan($row['username']) ?></td>
+                        <td><?= amankan($row['email']) ?></td>
+                        <td>
+                            <div class="d-flex gap-1">
+                                <button class="btn btn-sm btn-outline-primary" onclick='bukaEdit(<?= json_encode($row) ?>)' title="Ubah Data">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <button class="btn btn-sm btn-outline-warning" onclick='bukaReset(<?= json_encode($row) ?>)' title="Reset Password">
+                                    <i class="bi bi-key"></i>
+                                </button>
+                                <button class="btn btn-sm btn-outline-danger" onclick="hapus(<?= (int)$row['id'] ?>)" title="Hapus">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
 </div>
 
 <!-- Modal Tambah/Edit Pengguna -->
 <div class="modal fade" id="modalForm" tabindex="-1">
-  <div class="modal-dialog">
-    <form method="post" class="modal-content">
-      <input type="hidden" name="aksi" value="simpan">
-      <input type="hidden" name="id" id="fId">
-      <div class="modal-header">
-        <h5 class="modal-title" id="fJudul">Tambah Pengguna</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-      </div>
-      <div class="modal-body">
-        <div class="mb-3">
-          <label class="form-label">Nama Lengkap</label>
-          <input type="text" class="form-control" name="nama_lengkap" id="fNama" required>
-        </div>
-        <div class="mb-3">
-          <label class="form-label">Username</label>
-          <input type="text" class="form-control" name="username" id="fUsername" required>
-        </div>
-        <div class="mb-3">
-          <label class="form-label">Email</label>
-          <input type="email" class="form-control" name="email" id="fEmail" required>
-        </div>
-        <div class="mb-3">
-          <label class="form-label">Password <span id="fPassKet" class="text-muted"></span></label>
-          <input type="password" class="form-control" name="password" id="fPassword">
-        </div>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
-        <button type="submit" class="btn btn-primary">Simpan</button>
-      </div>
-    </form>
-  </div>
+    <div class="modal-dialog">
+        <form method="post" class="modal-content">
+            <input type="hidden" name="aksi" value="simpan">
+            <input type="hidden" name="id" id="fId">
+            <div class="modal-header">
+                <h5 class="modal-title" id="fJudul">Tambah Pengguna</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">Nama Lengkap</label>
+                    <input type="text" class="form-control" name="nama_lengkap" id="fNama" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Username</label>
+                    <input type="text" class="form-control" name="username" id="fUsername" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Email</label>
+                    <input type="email" class="form-control" name="email" id="fEmail" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Password <span id="fPassKet" class="text-muted"></span></label>
+                    <input type="password" class="form-control" name="password" id="fPassword">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                <button type="submit" class="btn btn-primary">Simpan</button>
+            </div>
+        </form>
+    </div>
 </div>
 
 <!-- Modal Reset Password -->
 <div class="modal fade" id="modalReset" tabindex="-1">
-  <div class="modal-dialog">
-    <form method="post" class="modal-content">
-      <input type="hidden" name="aksi" value="reset_password">
-      <input type="hidden" name="id" id="rId">
-      <div class="modal-header">
-        <h5 class="modal-title">Reset Password: <span id="rNama"></span></h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-      </div>
-      <div class="modal-body">
-        <p class="text-muted small">Dipakai saat rekan kerja lupa password. Set password baru lalu sampaikan langsung ke yang bersangkutan.</p>
-        <label class="form-label">Password Baru</label>
-        <input type="password" class="form-control" name="password_baru" minlength="6" required>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
-        <button type="submit" class="btn btn-warning">Reset Password</button>
-      </div>
-    </form>
-  </div>
+    <div class="modal-dialog">
+        <form method="post" class="modal-content">
+            <input type="hidden" name="aksi" value="reset_password">
+            <input type="hidden" name="id" id="rId">
+            <div class="modal-header">
+                <h5 class="modal-title">Reset Password: <span id="rNama"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="text-muted small">Dipakai saat rekan kerja lupa password. Set password baru lalu sampaikan langsung ke yang bersangkutan.</p>
+                <label class="form-label">Password Baru</label>
+                <input type="password" class="form-control" name="password_baru" minlength="6" required>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                <button type="submit" class="btn btn-warning">Reset Password</button>
+            </div>
+        </form>
+    </div>
 </div>
 
 <form method="post" id="formHapus" class="d-none">
-  <input type="hidden" name="aksi" value="hapus">
-  <input type="hidden" name="id" id="hId">
+    <input type="hidden" name="aksi" value="hapus">
+    <input type="hidden" name="id" id="hId">
 </form>
 
 <script>
 function bukaTambah() {
-  document.getElementById('fJudul').innerText = 'Tambah Pengguna';
-  document.getElementById('fId').value = '';
-  document.getElementById('fNama').value = '';
-  document.getElementById('fUsername').value = '';
-  document.getElementById('fEmail').value = '';
-  document.getElementById('fPassword').value = '';
-  document.getElementById('fPassword').required = true;
-  document.getElementById('fPassKet').innerText = '';
+    document.getElementById('fJudul').innerText = 'Tambah Pengguna';
+    document.getElementById('fId').value = '';
+    document.getElementById('fNama').value = '';
+    document.getElementById('fUsername').value = '';
+    document.getElementById('fEmail').value = '';
+    document.getElementById('fPassword').value = '';
+    document.getElementById('fPassword').required = true;
+    document.getElementById('fPassKet').innerText = '';
 }
+
 function bukaEdit(row) {
-  document.getElementById('fJudul').innerText = 'Ubah Pengguna';
-  document.getElementById('fId').value = row.id;
-  document.getElementById('fNama').value = row.nama_lengkap;
-  document.getElementById('fUsername').value = row.username;
-  document.getElementById('fEmail').value = row.email;
-  document.getElementById('fPassword').value = '';
-  document.getElementById('fPassword').required = false;
-  document.getElementById('fPassKet').innerText = '(kosongkan jika tidak ingin mengubah password)';
-  new bootstrap.Modal(document.getElementById('modalForm')).show();
+    document.getElementById('fJudul').innerText = 'Ubah Pengguna';
+    document.getElementById('fId').value = row.id;
+    document.getElementById('fNama').value = row.nama_lengkap;
+    document.getElementById('fUsername').value = row.username;
+    document.getElementById('fEmail').value = row.email;
+    document.getElementById('fPassword').value = '';
+    document.getElementById('fPassword').required = false;
+    document.getElementById('fPassKet').innerText = '(kosongkan jika tidak ingin mengubah password)';
+    new bootstrap.Modal(document.getElementById('modalForm')).show();
 }
+
 function bukaReset(row) {
-  document.getElementById('rId').value = row.id;
-  document.getElementById('rNama').innerText = row.nama_lengkap;
-  new bootstrap.Modal(document.getElementById('modalReset')).show();
+    document.getElementById('rId').value = row.id;
+    document.getElementById('rNama').innerText = row.nama_lengkap;
+    new bootstrap.Modal(document.getElementById('modalReset')).show();
 }
+
 function hapus(id) {
-  if (confirm('Hapus pengguna ini?')) {
-    document.getElementById('hId').value = id;
-    document.getElementById('formHapus').submit();
-  }
+    showKonfirmasi(
+        'Hapus Pengguna', 
+        'Apakah Anda yakin ingin menghapus pengguna ini? Akun yang dihapus tidak bisa dikembalikan.', 
+        'Ya, Hapus',
+        function() {
+            document.getElementById('hId').value = id;
+            document.getElementById('formHapus').submit();
+        }
+    );
 }
 </script>
 

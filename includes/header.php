@@ -1,9 +1,4 @@
 <?php
-/**
- * Header bersama: menu navigasi + notifikasi flash.
- * Wajib include includes/functions.php SEBELUM file ini di setiap halaman,
- * dan definisikan $judulHalaman sebelum include.
- */
 $base = urlDasar();
 $halamanAktif = basename($_SERVER['SCRIPT_NAME']);
 $folderAktif = basename(dirname($_SERVER['SCRIPT_NAME']));
@@ -20,6 +15,26 @@ $flash = ambilFlash();
 <link rel="stylesheet" href="<?= $base ?>/assets/css/style.css">
 </head>
 <body>
+
+<?php if ($flash): ?>
+<div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1080; margin-top: 60px;">
+    <div class="toast shadow-lg border-0" role="alert" aria-live="assertive" aria-atomic="true" data-bs-delay="4000" data-bs-autohide="true">
+        <div class="toast-header border-bottom-0 pb-0">
+            <?php if ($flash['tipe'] === 'sukses'): ?>
+                <i class="bi bi-check-circle-fill text-success me-2 fs-5"></i>
+                <strong class="me-auto text-dark">Berhasil</strong>
+            <?php else: ?>
+                <i class="bi bi-exclamation-triangle-fill text-danger me-2 fs-5"></i>
+                <strong class="me-auto text-dark">Gagal</strong>
+            <?php endif; ?>
+            <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
+        </div>
+        <div class="toast-body pt-1 text-dark">
+            <?= amankan($flash['pesan']) ?>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
 
 <nav class="navbar navbar-expand-lg navbar-dark app-navbar sticky-top">
   <div class="container-fluid">
@@ -70,7 +85,7 @@ $flash = ambilFlash();
             <i class="bi bi-person-circle"></i> <?= amankan($_SESSION['nama_lengkap'] ?? '') ?>
           </a>
           <ul class="dropdown-menu dropdown-menu-end">
-            <li><a class="dropdown-item text-danger" href="<?= $base ?>/logout.php"><i class="bi bi-box-arrow-right"></i> Keluar</a></li>
+            <li><a class="dropdown-item text-danger" href="#" onclick="konfirmasiLogout(event)"><i class="bi bi-box-arrow-right"></i> Keluar</a></li>
           </ul>
         </li>
       </ul>
@@ -79,9 +94,3 @@ $flash = ambilFlash();
 </nav>
 
 <div class="container py-4">
-  <?php if ($flash): ?>
-    <div class="alert alert-<?= $flash['tipe'] === 'sukses' ? 'success' : 'danger' ?> alert-dismissible fade show" role="alert">
-      <?= amankan($flash['pesan']) ?>
-      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    </div>
-  <?php endif; ?>

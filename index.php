@@ -3,13 +3,10 @@ require_once __DIR__ . '/includes/functions.php';
 wajibLogin();
 $pdo = getKoneksi();
 
-// ============================================
-// 1. QUERY DATA
-// ============================================
+// Ambil data statistik
 $totalBarang = $pdo->query('SELECT COUNT(*) FROM barang')->fetchColumn();
 $totalAset = $pdo->query('SELECT COUNT(*) FROM barang WHERE nomor_inventaris_kantor IS NOT NULL AND nomor_inventaris_kantor <> ""')->fetchColumn();
 
-// Statistik Kondisi
 $statistikKondisi = $pdo->query(
     'SELECT kb.nama_kondisi, kb.kode_warna, COUNT(b.id) AS jumlah
      FROM kondisi_barang kb
@@ -18,7 +15,6 @@ $statistikKondisi = $pdo->query(
      ORDER BY kb.id'
 )->fetchAll();
 
-// Statistik Kategori
 $statistikKategori = $pdo->query(
     'SELECT k.nama_kategori AS label, COUNT(b.id) AS jumlah
      FROM barang b
@@ -27,7 +23,6 @@ $statistikKategori = $pdo->query(
      ORDER BY jumlah DESC'
 )->fetchAll();
 
-// Statistik Lokasi
 $statistikLokasi = $pdo->query(
     'SELECT l.nama_ruangan AS label, COUNT(b.id) AS jumlah
      FROM barang b
@@ -36,7 +31,6 @@ $statistikLokasi = $pdo->query(
      ORDER BY jumlah DESC'
 )->fetchAll();
 
-// Statistik Tahun Perolehan (kronologis)
 $statistikTahun = $pdo->query(
     'SELECT tahun_perolehan AS label, COUNT(*) AS jumlah
      FROM barang
@@ -45,7 +39,6 @@ $statistikTahun = $pdo->query(
      ORDER BY tahun_perolehan ASC'
 )->fetchAll();
 
-// Barang Terakhir Diubah
 $barangTerbaru = $pdo->query(
     'SELECT b.kode_barang, np.nama_peralatan, kb.nama_kondisi, kb.kode_warna, b.user_last_edit, b.timestamp_last_edit
      FROM barang b
@@ -60,12 +53,7 @@ require_once __DIR__ . '/includes/header.php';
 
 <h4 class="mb-4">Selamat datang, <?= amankan($_SESSION['nama_lengkap']) ?> 👋</h4>
 
-<!-- ============================================ -->
-<!-- BARIS 1: Diagram Kondisi + Diagram Aset      -->
-<!-- ============================================ -->
 <div class="row g-3">
-
-  <!-- Chart Kondisi (Donut) -->
   <div class="col-md-6">
     <div class="card p-3 h-100">
       <h6 class="mb-3"><i class="bi bi-pie-chart"></i> Diagram Kondisi Barang</h6>
@@ -81,7 +69,6 @@ require_once __DIR__ . '/includes/header.php';
     </div>
   </div>
 
-  <!-- Chart Aset (Donut) -->
   <div class="col-md-6">
     <div class="card p-3 h-100">
       <h6 class="mb-3"><i class="bi bi-award"></i> Ringkasan Aset Resmi</h6>
@@ -96,15 +83,9 @@ require_once __DIR__ . '/includes/header.php';
       <?php endif; ?>
     </div>
   </div>
-
 </div>
 
-<!-- ============================================ -->
-<!-- BARIS 2: Grafik Kategori + Grafik Lokasi     -->
-<!-- ============================================ -->
 <div class="row g-3 mt-1">
-
-  <!-- Chart Kategori (Bar) -->
   <div class="col-md-6">
     <div class="card p-3 h-100">
       <h6 class="mb-3"><i class="bi bi-diagram-3"></i> Distribusi Kategori</h6>
@@ -118,7 +99,6 @@ require_once __DIR__ . '/includes/header.php';
     </div>
   </div>
 
-  <!-- Chart Lokasi (Bar) -->
   <div class="col-md-6">
     <div class="card p-3 h-100">
       <h6 class="mb-3"><i class="bi bi-geo-alt"></i> Sebaran Lokasi</h6>
@@ -131,12 +111,8 @@ require_once __DIR__ . '/includes/header.php';
       <?php endif; ?>
     </div>
   </div>
-
 </div>
 
-<!-- ============================================ -->
-<!-- BARIS 3: Grafik Tahun Perolehan (Full Width) -->
-<!-- ============================================ -->
 <div class="row g-3 mt-1">
   <div class="col-12">
     <div class="card p-3">
@@ -152,9 +128,6 @@ require_once __DIR__ . '/includes/header.php';
   </div>
 </div>
 
-<!-- ============================================ -->
-<!-- BARIS 4: Barang Terakhir Diubah (Full Width) -->
-<!-- ============================================ -->
 <div class="row g-3 mt-1">
   <div class="col-12">
     <div class="card p-3">
@@ -182,15 +155,10 @@ require_once __DIR__ . '/includes/header.php';
   </div>
 </div>
 
-<!-- ============================================ -->
-<!-- SCRIPT CHART.JS                              -->
-<!-- ============================================ -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script>
 (function() {
-  // ============================================
-  // CHART 1 — KONDISI (Donut, warna dari DB)
-  // ============================================
+  // Chart Kondisi
   const ctxKondisi = document.getElementById('chartKondisi');
   if (ctxKondisi) {
     const labels = <?= json_encode(array_column($statistikKondisi, 'nama_kondisi')) ?>;
@@ -236,9 +204,7 @@ require_once __DIR__ . '/includes/header.php';
     });
   }
 
-  // ============================================
-  // CHART 2 — ASET RESMI (Donut, 2 warna tetap)
-  // ============================================
+  // Chart Aset
   const ctxAset = document.getElementById('chartAset');
   if (ctxAset) {
     const aset    = <?= (int) $totalAset ?>;
@@ -287,9 +253,7 @@ require_once __DIR__ . '/includes/header.php';
     });
   }
 
-  // ============================================
-  // CHART 3 — KATEGORI (Bar, monoton biru tua)
-  // ============================================
+  // Chart Kategori
   const ctxKategori = document.getElementById('chartKategori');
   if (ctxKategori) {
     new Chart(ctxKategori, {
@@ -311,9 +275,7 @@ require_once __DIR__ . '/includes/header.php';
     });
   }
 
-  // ============================================
-  // CHART 4 — LOKASI (Bar, monoton teal)
-  // ============================================
+  // Chart Lokasi
   const ctxLokasi = document.getElementById('chartLokasi');
   if (ctxLokasi) {
     new Chart(ctxLokasi, {
@@ -335,9 +297,7 @@ require_once __DIR__ . '/includes/header.php';
     });
   }
 
-  // ============================================
-  // CHART 5 — TAHUN PEROLEHAN (Bar, monoton oranye)
-  // ============================================
+  // Chart Tahun Perolehan
   const ctxTahun = document.getElementById('chartTahun');
   if (ctxTahun) {
     new Chart(ctxTahun, {

@@ -7,11 +7,6 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-/**
- * Mengecek apakah pengguna sudah login. Jika belum, tendang ke
- * halaman login. Panggil fungsi ini di baris paling atas setiap
- * halaman yang WAJIB login (semua halaman kecuali login.php).
- */
 function wajibLogin() {
     if (empty($_SESSION['user_id'])) {
         header('Location: ' . urlDasar() . '/login.php');
@@ -19,14 +14,8 @@ function wajibLogin() {
     }
 }
 
-/**
- * Mengembalikan path dasar aplikasi (folder tempat aplikasi diinstall),
- * supaya link antar halaman tetap benar walau folder instalasi
- * namanya diganti oleh pengguna (misal dari "sisinven" jadi "inventaris").
- */
 function urlDasar() {
     $script = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME']));
-    // Naik satu level jika file berada di dalam sub-folder (master/, barang/, dst.)
     $folders = ['/master', '/barang', '/user', '/laporan'];
     foreach ($folders as $f) {
         if (substr($script, -strlen($f)) === $f) {
@@ -36,38 +25,21 @@ function urlDasar() {
     return $script === '/' ? '' : $script;
 }
 
-/**
- * Membersihkan input teks sederhana untuk ditampilkan di HTML,
- * mencegah serangan XSS.
- */
 function amankan($teks) {
     return htmlspecialchars($teks ?? '', ENT_QUOTES, 'UTF-8');
 }
 
-/**
- * Mencatat "siapa & kapan" pada sebuah data barang.
- * Dipanggil setiap kali barang ditambah atau diubah, sesuai kebutuhan
- * Audit Log Sederhana (kolom user_last_edit & timestamp_last_edit).
- * Mengembalikan array [nama_pengguna, waktu_sekarang].
- */
 function catatJejakPerubahan() {
     return [$_SESSION['nama_lengkap'] ?? 'Tidak diketahui', date('Y-m-d H:i:s')];
 }
 
-/**
- * Mencari kode peralatan (digit ke-3) yang unik untuk subkategori tertentu.
- * Kalau barang sudah ada di subkategori itu, pakai kodenya.
- * Kalau belum ada, cari nomor urut peralatan terakhir di subkategori itu, lalu +1.
- */
 function getKodePeralatanSpesifik($pdo, $subkategoriId, $peralatanId, $excludeIds = []) {
     $excludeClause = '';
     if (!empty($excludeIds)) {
-        // Ubah array ID jadi string: 1,2,3
         $idStr = implode(',', array_map('intval', $excludeIds));
         $excludeClause = " AND id NOT IN ($idStr) ";
     }
 
-    // Cek apakah peralatan ini sudah ada di subkategori ini
     $stmt = $pdo->prepare("
         SELECT kode_barang FROM barang 
         WHERE subkategori_id = ? AND nama_peralatan_id = ? $excludeClause
@@ -77,12 +49,10 @@ function getKodePeralatanSpesifik($pdo, $subkategoriId, $peralatanId, $excludeId
     $kodeBarangExisting = $stmt->fetchColumn();
 
     if ($kodeBarangExisting) {
-        // Kalau sudah ada, ambil digit ke-3 dari kode barang lama (contoh: 1.3.1.5 -> ambil angka 1)
         $pecah = explode('.', $kodeBarangExisting);
         return $pecah[2] ?? '1';
     }
 
-    // Kalau belum ada, cari angka ke-3 terbesar di subkategori ini, lalu +1
     $stmt = $pdo->prepare("
         SELECT MAX(CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(kode_barang, '.', 3), '.', -1) AS UNSIGNED)) 
         FROM barang 
@@ -95,7 +65,6 @@ function getKodePeralatanSpesifik($pdo, $subkategoriId, $peralatanId, $excludeId
 }
 
 function generateKodeBarang($pdo, $kategoriId, $subkategoriId, $peralatanId) {
-    // Ambil kode dari tabel master
     $stmt = $pdo->prepare('SELECT kode_kategori FROM kategori WHERE id = ?');
     $stmt->execute([$kategoriId]);
     $kodeKategori = $stmt->fetchColumn();
@@ -108,10 +77,8 @@ function generateKodeBarang($pdo, $kategoriId, $subkategoriId, $peralatanId) {
         throw new Exception('Data master tidak lengkap/tidak sesuai untuk membuat kode barang.');
     }
 
-    // DAPATKAN DIGIT KE-3 DENGAN FUNGSI BARU
     $kodePeralatan = getKodePeralatanSpesifik($pdo, $subkategoriId, $peralatanId);
 
-    // Cari nomor urut berikutnya (digit ke-4)
     $stmt = $pdo->prepare(
         'SELECT COALESCE(MAX(nomor_urut), 0) + 1
          FROM barang
@@ -126,28 +93,17 @@ function generateKodeBarang($pdo, $kategoriId, $subkategoriId, $peralatanId) {
     return [$kodeBarang, $nomorUrut];
 }
 
-/**
- * Menghitung kode_subkategori berikutnya (otomatis, urut per kategori).
- */
 function nextKodeSubkategori($pdo, $kategoriId) {
     $stmt = $pdo->prepare('SELECT COALESCE(MAX(kode_subkategori), 0) + 1 FROM subkategori WHERE kategori_id = ?');
     $stmt->execute([$kategoriId]);
     return (int) $stmt->fetchColumn();
 }
 
-/**
- * Menghitung kode_peralatan berikutnya (otomatis, urut global).
- */
 function nextKodePeralatan($pdo) {
     $stmt = $pdo->query('SELECT COALESCE(MAX(kode_peralatan), 0) + 1 FROM nama_peralatan');
     return (int) $stmt->fetchColumn();
 }
 
-/**
- * Cek apakah sebuah data master masih dipakai oleh barang, supaya
- * tidak bisa dihapus sembarangan dan merusak data barang (mencegah
- * error / data yatim).
- */
 function masterMasihDipakai($pdo, $kolom, $id) {
     $stmt = $pdo->prepare("SELECT COUNT(*) FROM barang WHERE {$kolom} = ?");
     $stmt->execute([$id]);
@@ -179,7 +135,6 @@ function ambilDataLaporan($pdo, $kondisiId = '', $statusAset = '', $tipeBarang =
     } elseif ($statusAset === 'tanpa') {
         $sql .= ' AND (b.nomor_inventaris_kantor IS NULL OR b.nomor_inventaris_kantor = "")';
     }
-    // ===== BARU =====
     if ($tipeBarang !== '') {
         $sql .= ' AND b.tipe_barang = ?';
         $params[] = $tipeBarang;
@@ -188,7 +143,7 @@ function ambilDataLaporan($pdo, $kondisiId = '', $statusAset = '', $tipeBarang =
         $sql .= ' AND b.tahun_perolehan = ?';
         $params[] = $tahunPerolehan;
     }
-        if ($peralatanId !== '') {
+    if ($peralatanId !== '') {
         $sql .= ' AND b.nama_peralatan_id = ?';
         $params[] = $peralatanId;
     }
@@ -284,61 +239,54 @@ function renderPaginasi($halamanSekarang, $totalData, $perHalaman, $paramsLain =
     $totalHalaman = (int) ceil($totalData / $perHalaman);
     if ($totalHalaman <= 1) return;
 
-    // Bersihkan parameter URL
     $paramsLain = array_filter($paramsLain, fn($v) => $v !== '');
     $queryDasar = $paramsLain ? '&' . http_build_query($paramsLain) : '';
 
     echo '<nav class="mt-3"><ul class="pagination justify-content-center mb-0">';
 
-    // 1. Tombol Awal (<<)
     $linkAwal = '?halaman=1' . $queryDasar;
     echo '<li class="page-item ' . ($halamanSekarang <= 1 ? 'disabled' : '') . '">';
     echo '<a class="page-link" href="' . ($halamanSekarang <= 1 ? '#' : $linkAwal) . '">&laquo;</a></li>';
 
-    // 2. Tombol Previous (<)
     $linkPrev = '?halaman=' . ($halamanSekarang - 1) . $queryDasar;
     echo '<li class="page-item ' . ($halamanSekarang <= 1 ? 'disabled' : '') . '">';
     echo '<a class="page-link" href="' . ($halamanSekarang <= 1 ? '#' : $linkPrev) . '">&lsaquo;</a></li>';
 
-    // 3. Logika Angka & Titik-titik
-    $mulai = max(1, $halamanSekarang - 2);
-    $selesai = min($totalHalaman, $halamanSekarang + 2);
+    $windowSize = 5;
+    $mulai = max(1, $halamanSekarang - (int)($windowSize / 2));
+    $selesai = $mulai + $windowSize - 1;
 
-    // Titik kiri (...)
+    if ($selesai > $totalHalaman) {
+        $selesai = $totalHalaman;
+        $mulai = max(1, $selesai - $windowSize + 1);
+    }
+
     if ($mulai > 1) {
         if ($mulai > 2) {
-            // Kalau jaraknya jauh, tampilkan tombol titik
             echo '<li class="page-item"><a class="page-link" href="#" onclick="bukaModalHalaman(1, ' . ($mulai - 1) . ', ' . $halamanSekarang . ', \'' . htmlspecialchars($queryDasar) . '\'); return false;">...</a></li>';
         } else {
-            // Kalau cuma sisa 1 angka (misal halaman 3), langsung tampilkan angka 1
             echo '<li class="page-item"><a class="page-link" href="?halaman=1' . $queryDasar . '">1</a></li>';
         }
     }
 
-    // Looping angka tengah
     for ($i = $mulai; $i <= $selesai; $i++) {
         $aktif = $i === $halamanSekarang ? 'active' : '';
         $link = '?halaman=' . $i . $queryDasar;
         echo '<li class="page-item ' . $aktif . '"><a class="page-link" href="' . $link . '">' . $i . '</a></li>';
     }
 
-    // Titik kanan (...)
     if ($selesai < $totalHalaman) {
         if ($selesai < $totalHalaman - 1) {
-            // Kalau jaraknya jauh, tampilkan tombol titik
             echo '<li class="page-item"><a class="page-link" href="#" onclick="bukaModalHalaman(' . ($selesai + 1) . ', ' . $totalHalaman . ', ' . $halamanSekarang . ', \'' . htmlspecialchars($queryDasar) . '\'); return false;">...</a></li>';
         } else {
-            // Kalau cuma sisa 1 angka, langsung tampilkan angka terakhir
             echo '<li class="page-item"><a class="page-link" href="?halaman=' . $totalHalaman . $queryDasar . '">' . $totalHalaman . '</a></li>';
         }
     }
 
-    // 4. Tombol Next (>)
     $linkNext = '?halaman=' . ($halamanSekarang + 1) . $queryDasar;
     echo '<li class="page-item ' . ($halamanSekarang >= $totalHalaman ? 'disabled' : '') . '">';
     echo '<a class="page-link" href="' . ($halamanSekarang >= $totalHalaman ? '#' : $linkNext) . '">&rsaquo;</a></li>';
 
-    // 5. Tombol Akhir (>>)
     $linkAkhir = '?halaman=' . $totalHalaman . $queryDasar;
     echo '<li class="page-item ' . ($halamanSekarang >= $totalHalaman ? 'disabled' : '') . '">';
     echo '<a class="page-link" href="' . ($halamanSekarang >= $totalHalaman ? '#' : $linkAkhir) . '">&raquo;</a></li>';
@@ -350,12 +298,6 @@ function setFlash($tipe, $pesan) {
     $_SESSION['flash'] = ['tipe' => $tipe, 'pesan' => $pesan];
 }
 
-/**
- * Cari nama_peralatan yang sudah ada (case-insensitive); kalau belum
- * ada, daftarkan otomatis dengan kode_peralatan berikutnya. Dipakai
- * karena "Nama Peralatan" sekarang diketik bebas, bukan dropdown
- * master terpisah lagi - tapi kode barang tetap butuh ID & kode urut.
- */
 function cariAtauBuatPeralatan($pdo, $nama) {
     $nama = trim($nama);
     $stmt = $pdo->prepare('SELECT id FROM nama_peralatan WHERE nama_peralatan = ?');
@@ -369,11 +311,6 @@ function cariAtauBuatPeralatan($pdo, $nama) {
     return $pdo->lastInsertId();
 }
 
-/**
- * Simpan file foto peralatan yang diupload ke folder uploads/peralatan/.
- * Mengembalikan nama file (untuk disimpan di kolom foto_peralatan),
- * atau null kalau tidak ada file yang diupload / gagal.
- */
 function simpanFotoPeralatan() {
     if (empty($_FILES['foto_peralatan']['name']) || $_FILES['foto_peralatan']['error'] !== UPLOAD_ERR_OK) {
         return null;

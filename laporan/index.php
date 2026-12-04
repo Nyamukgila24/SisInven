@@ -24,9 +24,8 @@ $daftarTahun   = $pdo->query('SELECT DISTINCT tahun_perolehan FROM barang WHERE 
 $daftarPeralatan = $pdo->query('SELECT id, nama_peralatan FROM nama_peralatan ORDER BY nama_peralatan')->fetchAll();
 $daftarMerek     = $pdo->query('SELECT id, nama_merek FROM merek ORDER BY nama_merek')->fetchAll();
 $daftarLokasi    = $pdo->query('SELECT id, nama_ruangan FROM lokasi ORDER BY nama_ruangan')->fetchAll();
-
 $dataRingkasan = ambilRingkasanBarang($pdo);
-// Query string untuk link ekspor (biar filter ikut terbawa)
+
 $queryEkspor = http_build_query(array_filter([
     'kondisi'     => $kondisi,
     'status_aset' => $statusAset,
@@ -100,7 +99,6 @@ require_once __DIR__ . '/../includes/header.php';
       </select>
     </div>
 
-    <!-- ===== BARIS 2 ===== -->
     <div class="col-md-3">
       <label class="form-label small mb-1">Nama Peralatan</label>
       <select name="peralatan" id="selPeralatan" class="form-select">

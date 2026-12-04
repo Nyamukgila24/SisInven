@@ -8,5 +8,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST['id'])) {
     setFlash('sukses', 'Data barang berhasil dihapus.');
 }
 
-header('Location: index.php');
+$queryString = $_SERVER['QUERY_STRING'] ?? '';
+$redirect = 'index.php';
+if ($queryString) {
+    $redirect .= '?' . $queryString;
+}
+
+header('Location: ' . $redirect);
 exit;
